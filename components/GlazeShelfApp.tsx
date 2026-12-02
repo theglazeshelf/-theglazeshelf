@@ -543,12 +543,12 @@ export default function GlazeShelfApp({
       updated_at: row.updated_at,
     };
   }
-  async function withRetry<T extends { error: any }>(
-    fn: () => Promise<T>,
+  async function withRetry(
+    fn: () => PromiseLike<any>,
     attempts = 2,
     delayMs = 600,
-  ): Promise<T> {
-    let result = await fn();
+  ): Promise<any> {
+    let result: any = await fn();
     let tries = 1;
     while (result?.error && tries < attempts) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
