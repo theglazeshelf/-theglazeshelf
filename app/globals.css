@@ -626,3 +626,12 @@ details.explore-card[open] .explore-card-summary{border-bottom:1px solid var(--l
 @media (max-width:380px){.catalog-item-heading{gap:9px}.catalog-glaze-photo.thumbnail{width:70px;height:70px}.catalog-glaze-photo.builder{width:58px;height:58px}.catalog-glaze-placeholder span{font-size:.52rem}}
 .camera-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer}
 .custom-cone-input{width:100%}
+/* Keep the page from being wider than the phone screen (decorative images bleed past the edges) */
+html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
+.shell{position:relative;overflow-x:hidden;overflow-x:clip}
+/* Phones auto-zoom into form fields smaller than 16px and stay zoomed; keep them at 16px */
+@media (max-width:820px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea{font-size:16px !important}
+}
