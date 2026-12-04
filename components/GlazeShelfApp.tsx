@@ -2088,7 +2088,7 @@ export default function GlazeShelfApp({
   }
   async function openFiringDetail(id: string, isMine = true) {
     setFiringDetailLoading(true);
-    setFiringDetailIsMine(isMine);
+    setFiringDetailIsMine(isMine || firings.some((f) => f.firing_id === id));
     setFiringDetail({ firing_id: id });
     setFiringDetailPhotos([]);
     setFiringComments([]);
