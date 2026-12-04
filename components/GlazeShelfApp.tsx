@@ -1532,11 +1532,17 @@ export default function GlazeShelfApp({
     setGlazeDetail(null);
     window.requestAnimationFrame(() => window.scrollTo(0, glazeDetailScroll));
   }
+  // Low-fire cones are stored as negative numbers (cone 05 = -5, cone 010 = -10)
+  // so they sort below cone 1 and never match mid-fire filters.
+  function coneLabel(v: any) {
+    const n = Number(v);
+    return Number.isFinite(n) && n < 0 ? `0${Math.abs(n)}` : String(v);
+  }
   function coneRange(min: any, max: any) {
     if (min == null && max == null) return "Not yet recorded";
     if (min != null && max != null && String(min) !== String(max))
-      return `Cone ${min}–${max}`;
-    return `Cone ${min ?? max}`;
+      return `Cone ${coneLabel(min)}–${coneLabel(max)}`;
+    return `Cone ${coneLabel(min ?? max)}`;
   }
   async function analyze() {
     const r = await sb.rpc("analyze_glaze_stack_v3", {
