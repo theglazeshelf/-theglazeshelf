@@ -240,6 +240,7 @@ export default function GlazeShelfApp({
     [firingDetailIsMine, setFiringDetailIsMine] = useState(true),
     [firingDetailPhotos, setFiringDetailPhotos] = useState<any[]>([]),
     [deletingPhotoId, setDeletingPhotoId] = useState(""),
+    [cardPhotos, setCardPhotos] = useState<Record<string, any[]>>({}),
     [firingComments, setFiringComments] = useState<any[]>([]),
     [newComment, setNewComment] = useState(""),
     [commentPosting, setCommentPosting] = useState(false),
@@ -592,7 +593,10 @@ export default function GlazeShelfApp({
       setShelf([...(a.data ?? []), ...(materials.data ?? []).map(normalizeMaterialInventory)]);
     }
     if (!b.error) setRecipes(b.data ?? []);
-    if (!d.error) setFirings(d.data ?? []);
+    if (!d.error) {
+      setFirings(d.data ?? []);
+      setCardPhotos({});
+    }
     if (!c.error) {
       const studioRows = c.data ?? [];
       const savedStudioId =
@@ -1791,7 +1795,19 @@ export default function GlazeShelfApp({
     setTab("journal");
     window.requestAnimationFrame(() => window.scrollTo(0, 0));
   }
+  async function loadFiringPhotos(firingId: string) {
+    const r = await sb.rpc("get_firing_photos", { p_firing_id: firingId });
+    if (r.error) return;
+    const signed = await Promise.all(
+      (r.data ?? []).map(async (item: any) => {
+        const url = await sb.storage.from("firing-photos").createSignedUrl(item.storage_path, 3600);
+        return { ...item, signedUrl: url.data?.signedUrl || "" };
+      }),
+    );
+    setCardPhotos((cur) => ({ ...cur, [firingId]: signed.filter((x: any) => x.signedUrl) }));
+  }
   function startEditingFiring(f: any) {
+    loadFiringPhotos(f.firing_id);
     setCompletingFiringId(f.firing_id);
     setEditingHadResult(!!f.fired_at);
     setRecipe(f.recipe_id);
@@ -2123,6 +2139,27 @@ export default function GlazeShelfApp({
     setFiringComments(comments.data ?? []);
     setFiringDetailLoading(false);
   }
+  function renderPhotoGrid(photos: any[]) {
+    return (
+      <div className="firing-photo-grid">
+        {photos.map((item) => (
+          <figure key={item.photo_id}>
+            <img src={item.signedUrl} alt={`${item.photo_type} firing`} />
+            <figcaption>{titleCase(item.photo_type)}</figcaption>
+            <button
+              type="button"
+              className="firing-photo-delete"
+              aria-label="Delete photo"
+              disabled={deletingPhotoId === item.photo_id}
+              onClick={() => deleteFiringPhoto(item.photo_id)}
+            >
+              {deletingPhotoId === item.photo_id ? "…" : "×"}
+            </button>
+          </figure>
+        ))}
+      </div>
+    );
+  }
   async function postFiringComment() {
     if (!firingDetail?.firing_id || !newComment.trim()) return;
     setCommentPosting(true);
@@ -2151,6 +2188,11 @@ export default function GlazeShelfApp({
     if (r.error) return setMsg(friendlyError(r.error.message));
     if (r.data) await sb.storage.from("firing-photos").remove([r.data]);
     setFiringDetailPhotos((current) => current.filter((p) => p.photo_id !== photoId));
+    setCardPhotos((cur) => {
+      const next: Record<string, any[]> = {};
+      Object.keys(cur).forEach((k) => (next[k] = cur[k].filter((p) => p.photo_id !== photoId)));
+      return next;
+    });
     setMsg("Photo deleted ✓");
   }
   const combinedMaterials = useMemo(() => {
@@ -4806,6 +4848,12 @@ export default function GlazeShelfApp({
                   </select>
                 </label>
               </div>
+              {completingFiringId && (cardPhotos[completingFiringId]?.length ?? 0) > 0 && (
+                <section className="firing-photo-section">
+                  <span className="eyebrow">PHOTOS ON THIS BUILD</span>
+                  {renderPhotoGrid(cardPhotos[completingFiringId])}
+                </section>
+              )}
               <label className="field-label file-field">
                 Before Firing Photos
                 <input
@@ -4959,7 +5007,15 @@ export default function GlazeShelfApp({
               </div>
             )}
             {firings.map((f) => (
-              <details className="item firing-card" key={f.firing_id}>
+              <details
+                className="item firing-card"
+                key={f.firing_id}
+                onToggle={(e) => {
+                  if ((e.currentTarget as HTMLDetailsElement).open && !f.fired_at && !cardPhotos[f.firing_id]) {
+                    loadFiringPhotos(f.firing_id);
+                  }
+                }}
+              >
                 <summary className="firing-card-summary">
                   <div>
                     <strong>{f.recipe_name}</strong>
@@ -5016,6 +5072,12 @@ export default function GlazeShelfApp({
                   </>
                 ) : (
                   <>
+                    {(cardPhotos[f.firing_id]?.length ?? 0) > 0 && (
+                      <section className="firing-photo-section">
+                        <span className="eyebrow">PHOTOS</span>
+                        {renderPhotoGrid(cardPhotos[f.firing_id])}
+                      </section>
+                    )}
                     <button className="btn primary firing-detail-button" onClick={() => startEditingFiring(f)}>
                       Update or Complete This Firing <ArrowRight size={16} />
                     </button>
